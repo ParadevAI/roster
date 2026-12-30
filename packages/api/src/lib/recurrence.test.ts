@@ -159,6 +159,77 @@ describe("daylight saving", () => {
     expect(iso(before)).toBe("2026-03-07T03:30:00.000Z");
     expect(after!.getTime() - before!.getTime()).toBe(24 * 60 * 60 * 1000);
   });
+
+  it("moves a time in the skipped spring hour forward past the gap", () => {
+    const gapRule = "DTSTART:20260301T023000\nRRULE:FREQ=DAILY";
+    const first = nextOccurrence({
+      rule: gapRule,
+      timezone: NY,
+      after: new Date("2026-03-06T20:00:00Z"),
+    });
+    const second = nextOccurrence({
+      rule: gapRule,
+      timezone: NY,
+      after: first!,
+    });
+    const third = nextOccurrence({
+      rule: gapRule,
+      timezone: NY,
+      after: second!,
+    });
+
+    expect(iso(first)).toBe("2026-03-07T07:30:00.000Z");
+    expect(iso(second)).toBe("2026-03-08T07:30:00.000Z");
+    expect(iso(third)).toBe("2026-03-09T06:30:00.000Z");
+  });
+
+  it("moves on a task stuck before the skipped spring hour", () => {
+    const next = nextOccurrence({
+      rule: "DTSTART:20260301T023000\nRRULE:FREQ=DAILY",
+      timezone: NY,
+      after: new Date("2026-03-08T06:30:00Z"),
+    });
+
+    expect(iso(next)).toBe("2026-03-08T07:30:00.000Z");
+  });
+
+  it("moves forward past the gap in a zone east of UTC", () => {
+    const next = nextOccurrence({
+      rule: "DTSTART:20260301T023000\nRRULE:FREQ=DAILY",
+      timezone: "Europe/Berlin",
+      after: new Date("2026-03-28T12:00:00Z"),
+    });
+
+    expect(iso(next)).toBe("2026-03-29T01:30:00.000Z");
+  });
+
+  it("keeps an hour that happens twice in autumn on its first instant", () => {
+    const next = nextOccurrence({
+      rule: "DTSTART:20260301T013000\nRRULE:FREQ=DAILY",
+      timezone: NY,
+      after: new Date("2026-10-31T12:00:00Z"),
+    });
+
+    expect(iso(next)).toBe("2026-11-01T05:30:00.000Z");
+  });
+
+  it.each([
+    [NY, "023000"],
+    ["America/Havana", "000000"],
+    ["America/Santiago", "000000"],
+    ["Europe/London", "013000"],
+    ["Europe/Berlin", "023000"],
+    ["Australia/Lord_Howe", "021500"],
+  ])("moves forward every day of a year in %s", (timezone, start) => {
+    const daily = `DTSTART:20260101T${start}\nRRULE:FREQ=DAILY`;
+    let after = new Date("2026-01-01T18:00:00Z");
+
+    for (let day = 0; day < 365; day++) {
+      const next = nextOccurrence({ rule: daily, timezone, after });
+      expect(next!.getTime()).toBeGreaterThan(after.getTime());
+      after = next!;
+    }
+  });
 });
 
 describe("building a rule", () => {
