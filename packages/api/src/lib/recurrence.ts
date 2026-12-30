@@ -58,7 +58,13 @@ function toWallClock(instant: Date, timeZone: string): Date {
 
 function fromWallClock(wall: Date, timeZone: string): Date {
   const firstGuess = new Date(wall.getTime() - offsetMs(wall, timeZone));
-  return new Date(wall.getTime() - offsetMs(firstGuess, timeZone));
+  const guessOffset = offsetMs(firstGuess, timeZone);
+  const resolved = new Date(wall.getTime() - guessOffset);
+  if (wallClockMs(resolved, timeZone) === wall.getTime()) return resolved;
+
+  // A skipped spring time: the smaller offset is the one from before the gap.
+  const before = Math.min(guessOffset, offsetMs(resolved, timeZone));
+  return new Date(wall.getTime() - before);
 }
 
 export function parseRecurrence(rule: string): RRule {
